@@ -1,0 +1,10 @@
+{
+  "name": "Boks Analiz",
+  "short_name": "Boks Analiz",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "icons": []
+}

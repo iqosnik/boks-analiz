@@ -1,0 +1,4 @@
+.venv/
+mobil/sertifika/
+__pycache__/
+mobil/_test*
