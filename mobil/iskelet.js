@@ -64,24 +64,31 @@ export class IskeletYumusatici {
 
 const gorunur = (n) => (n.visibility ?? 1) > GORUNURLUK;
 
-// Baş çemberi: kulaklar, burun ve omuzlardan başın merkezini ve büyüklüğünü tahmin eder.
-// Yandan bakışta kulaklar üst üste gelse de burun-kulak mesafesi ve omuz genişliği çemberi korur.
-function basCemberi(n, w, h) {
+// Baş ovali: kulak, göz, burun ve omuzlardan başın merkezini, büyüklüğünü ve eğimini tahmin eder.
+// Kulaklar ovalin dışında kalır. Yandan bakışta burun-kulak mesafesi ve omuz genişliği ovalin boyunu korur.
+function basOvali(n, w, h) {
   const p = (i) => ({ x: n[i].x * w, y: n[i].y * h });
   const mesafe = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const kulakSol = p(7), kulakSag = p(8), burun = p(0), omuzSol = p(11), omuzSag = p(12);
+  const gozOrta = { x: (n[2].x + n[5].x) / 2 * w, y: (n[2].y + n[5].y) / 2 * h };
   const kulakOrta = { x: (kulakSol.x + kulakSag.x) / 2, y: (kulakSol.y + kulakSag.y) / 2 };
-  const r = Math.max(
-    mesafe(kulakSol, kulakSag) * 1.1,
-    mesafe(burun, kulakOrta) * 1.8,
-    mesafe(omuzSol, omuzSag) * 0.4,
-  );
-  // Merkez: kulakların ortası ile burun arası, yukarı kaydırılmış (çene ile tepe arası)
+  const kulakArasi = mesafe(kulakSol, kulakSag);
+  // Yatay yarıçap: kulaklar ovalin hemen dışında kalsın diye kulak arası mesafenin yarısından az.
+  // Yandan bakışta kulaklar üst üste gelir; o zaman burun-kulak mesafesi ve omuz genişliği devreye girer.
+  const a = Math.max(kulakArasi * 0.4, mesafe(burun, kulakOrta) * 0.8, mesafe(omuzSol, omuzSag) * 0.15);
+  const b = a * 1.3; // dikey yarıçap: insan başı enine göre ~1.3 kat uzun
+  // Gözler başın dikey ortasına yakın; merkez göz hizasının biraz üstü, yatayda kulak ortası ile burun arası
   const merkez = {
-    x: kulakOrta.x * 0.75 + burun.x * 0.25,
-    y: kulakOrta.y * 0.75 + burun.y * 0.25 - r * 0.3,
+    x: kulakOrta.x * 0.6 + burun.x * 0.4,
+    y: gozOrta.y - b * 0.1,
   };
-  return { merkez, r };
+  // Baş yana eğilince oval de eğilsin (kulaklar arası çizginin açısı); yandan bakışta düz kalsın
+  let aci = 0;
+  if (kulakArasi > a) {
+    const [sol, sag] = kulakSol.x < kulakSag.x ? [kulakSol, kulakSag] : [kulakSag, kulakSol];
+    aci = Math.atan2(sag.y - sol.y, sag.x - sol.x);
+  }
+  return { merkez, a, b, aci };
 }
 
 export function iskeletCiz(ctx, n, w, h) {
@@ -97,16 +104,19 @@ export function iskeletCiz(ctx, n, w, h) {
   ctx.stroke();
 
   // Boyun: omuz ortasından başın altına
-  if ([0, 7, 8, 11, 12].every((i) => gorunur(n[i]))) {
-    const { merkez, r } = basCemberi(n, w, h);
+  if ([0, 2, 5, 7, 8, 11, 12].every((i) => gorunur(n[i]))) {
+    const { merkez, a, b, aci } = basOvali(n, w, h);
     const omuzOrta = { x: (n[11].x + n[12].x) / 2 * w, y: (n[11].y + n[12].y) / 2 * h };
-    const aci = Math.atan2(omuzOrta.y - merkez.y, omuzOrta.x - merkez.x);
+    // Boyun: omuz ortasından ovalin kenarına (o yöndeki oval yarıçapı hesaplanır)
+    const yon = Math.atan2(omuzOrta.y - merkez.y, omuzOrta.x - merkez.x);
+    const yerel = yon - aci;
+    const r = (a * b) / Math.hypot(b * Math.cos(yerel), a * Math.sin(yerel));
     ctx.beginPath();
     ctx.moveTo(omuzOrta.x, omuzOrta.y);
-    ctx.lineTo(merkez.x + Math.cos(aci) * r, merkez.y + Math.sin(aci) * r);
+    ctx.lineTo(merkez.x + Math.cos(yon) * r, merkez.y + Math.sin(yon) * r);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(merkez.x, merkez.y, r, 0, Math.PI * 2);
+    ctx.ellipse(merkez.x, merkez.y, a, b, aci, 0, Math.PI * 2);
     ctx.stroke();
   }
 
